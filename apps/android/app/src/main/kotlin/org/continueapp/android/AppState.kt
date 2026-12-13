@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.continueapp.bridge.ConnectionCheck
 import org.continueapp.bridge.ContinueCoreBridge
 import org.continueapp.bridge.ContinueException
 import org.continueapp.bridge.HistoryEntry
@@ -21,9 +22,11 @@ import org.continueapp.bridge.TrustedPeer
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 private const val RECENT_LIMIT = 20
 private const val QUESTION_WAIT_MS = 1_000L
+private const val STUCK_AFTER_NS = 30_000_000_000L
 
 enum class TransferKind { File, Text }
 
@@ -169,6 +172,54 @@ class PermissionQuestions(private val bridge: ContinueCoreBridge) {
 }
 
 /**
+ * Why paired computers aren't connecting. A check runs when asked, and on its own once a
+ * computer has been out of reach for a while, so the reason is already there when someone looks.
+ */
+class ConnectionChecks(private val bridge: ContinueCoreBridge) {
+    /** The latest check for each computer, dropped once it connects. */
+    var results by mutableStateOf<Map<String, ConnectionCheck>>(emptyMap())
+        private set
+    var running by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    /** Computers disconnected on purpose. A check would connect them, so they get none on their own. */
+    val paused: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val outOfReachSince = mutableMapOf<String, Long>()
+
+    /** Returns what to tell the user if the check itself failed. */
+    suspend fun check(peer: String): String? {
+        if (peer in running) return null
+        running = running + peer
+        val result =
+            withContext(Dispatchers.IO) {
+                try {
+                    bridge.checkConnection(peer)
+                } catch (_: ContinueException) {
+                    null
+                }
+            }
+        running = running - peer
+        if (result != null) results = if (result.connected) results - peer else results + (peer to result)
+        return if (result == null) "Couldn't check the connection. Try again." else null
+    }
+
+    /** Checks each computer that has stayed out of reach, once until it connects again. */
+    suspend fun checkStuck(
+        peers: List<TrustedPeer>,
+        connected: Set<String>,
+    ) {
+        val now = System.nanoTime()
+        outOfReachSince.keys.retainAll(peers.map { it.fingerprint }.toSet() - connected)
+        results = results - connected
+        for (peer in peers.map { it.fingerprint }) {
+            if (peer in connected || peer in paused || peer in results) continue
+            val since = outOfReachSince.getOrPut(peer) { now }
+            if (now - since >= STUCK_AFTER_NS) check(peer)
+        }
+    }
+}
+
+/**
  * What the screens show, read from the core. Every call into the core runs off the main
  * thread, and failures come back as a message to show rather than an exception.
  */
@@ -184,6 +235,7 @@ class AppState(private val bridge: ContinueCoreBridge) {
     val recent = RecentTransfers(bridge)
     val questions = PermissionQuestions(bridge)
     val incoming = Incoming(bridge, recent)
+    val checks = ConnectionChecks(bridge)
 
     /** Keeps what's on screen if the core can't be read this time; the next refresh tries again. */
     suspend fun refresh() {
@@ -207,10 +259,15 @@ class AppState(private val bridge: ContinueCoreBridge) {
             bridge.pairFromQr(code)
         }
 
-    suspend fun disconnect(peer: String): String? = run("Couldn't disconnect.") { bridge.disconnect(peer) }
+    suspend fun disconnect(peer: String): String? {
+        checks.paused += peer
+        return run("Couldn't disconnect.") { bridge.disconnect(peer) }
+    }
 
-    suspend fun reconnect(peer: String): String? =
-        run("Couldn't connect. Check that both are on the same Wi-Fi.") { bridge.reconnect(peer) }
+    suspend fun reconnect(peer: String): String? {
+        checks.paused -= peer
+        return run("Couldn't connect. Check that both are on the same Wi-Fi.") { bridge.reconnect(peer) }
+    }
 
     suspend fun forget(peer: String): String? {
         val failed = "Couldn't forget this computer. Try again."

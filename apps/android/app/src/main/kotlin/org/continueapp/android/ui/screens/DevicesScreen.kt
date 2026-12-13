@@ -109,6 +109,7 @@ fun DeviceScreen(
                 Text(if (connected) "Disconnect" else "Connect now")
             }
         }
+        if (!connected) ConnectionHelp(peer.fingerprint, state, onMessage)
 
         SectionLabel("What ${peer.displayName} can do on this phone")
         PermissionRow(state, peer, CAPABILITY_FILE_TRANSFER_ID, "Send files", Icons.Outlined.Folder, onMessage)

@@ -72,6 +72,10 @@ namespace continue {
     [Throws=ContinueFfiError]
     void reconnect(string peer_fingerprint);
 
+    // Works out why a paired device isn't connecting, connecting it if it can. Takes seconds.
+    [Throws=ContinueFfiError]
+    ConnectionCheckFfi check_connection(string peer_fingerprint);
+
     [Throws=ContinueFfiError]
     u64 send_file(string peer_fingerprint, string file_path);
 
@@ -153,6 +157,12 @@ dictionary HistoryEntryFfi {
     u64 size;
     boolean failed;
     string? location;
+};
+
+dictionary ConnectionCheckFfi {
+    boolean connected;
+    string title;
+    sequence<string> steps;
 };
 
 dictionary TrustedPeerFfi {

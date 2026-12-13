@@ -139,6 +139,7 @@ class ContinueApplication : Application() {
     private suspend fun watchConnections() {
         while (true) {
             state.refresh()
+            if (onScreen) state.checks.checkStuck(state.peers, state.connected)
             val status = describeConnections()
             if (status != connectionStatus) {
                 connectionStatus = status

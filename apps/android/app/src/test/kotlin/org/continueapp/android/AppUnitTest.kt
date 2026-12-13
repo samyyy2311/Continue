@@ -1,7 +1,9 @@
 package org.continueapp.android
 
+import kotlinx.coroutines.runBlocking
 import org.continueapp.bridge.ContinueCoreBridge
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,4 +42,18 @@ class AppUnitTest {
         assertTrue(removed)
         assertEquals(0, bridge.listTrustedPeers().size)
     }
+
+    @Test
+    fun connectionCheckKeepsTheReasonUntilConnected() =
+        runBlocking {
+            val peer = bridge.pairFromQr("continue://pair?endpoint=192.168.1.10:41235")
+            val checks = ConnectionChecks(bridge)
+
+            assertEquals(null, checks.check(peer.fingerprint))
+            assertTrue(peer.fingerprint in checks.results)
+
+            bridge.connectToPeer(peer.fingerprint, "192.168.1.10:41235")
+            checks.checkStuck(listOf(peer), setOf(peer.fingerprint))
+            assertFalse(peer.fingerprint in checks.results)
+        }
 }

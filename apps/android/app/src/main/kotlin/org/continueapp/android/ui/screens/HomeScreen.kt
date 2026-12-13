@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -169,11 +170,48 @@ private fun LinkPanel(
                 Text(if (connected) "Disconnect" else "Connect")
             }
         }
-        if (!connected) {
+        if (!connected) ConnectionHelp(peer.fingerprint, state, onMessage)
+    }
+}
+
+/** Says why a computer isn't connecting, from a check run on request or on its own. */
+@Composable
+internal fun ConnectionHelp(
+    peer: String,
+    state: AppState,
+    onMessage: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val check = state.checks.results[peer]
+    val running = peer in state.checks.running
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (check == null) {
             Text(
                 "Connects on its own when both devices are on the same network.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Text(check.title, style = MaterialTheme.typography.titleSmall)
+            check.steps.forEachIndexed { index, step ->
+                Text(
+                    "${index + 1}. $step",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        TextButton(
+            onClick = { scope.launch { state.checks.check(peer)?.let(onMessage) } },
+            enabled = !running,
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            Text(
+                when {
+                    running -> "Checking…"
+                    check == null -> "Why isn't it connecting?"
+                    else -> "Check again"
+                },
             )
         }
     }

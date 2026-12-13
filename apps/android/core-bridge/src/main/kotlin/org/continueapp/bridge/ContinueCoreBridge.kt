@@ -15,6 +15,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import org.continueapp.bridge.ffi.answerPermissionRequest as coreAnswerPermissionRequest
 import org.continueapp.bridge.ffi.cancelIncoming as coreCancelIncoming
+import org.continueapp.bridge.ffi.checkConnection as coreCheckConnection
 import org.continueapp.bridge.ffi.clearHistory as coreClearHistory
 import org.continueapp.bridge.ffi.connectToPeer as coreConnectToPeer
 import org.continueapp.bridge.ffi.disconnect as coreDisconnect
@@ -128,6 +129,9 @@ interface ContinueCoreBridge {
 
     /** Lets a device disconnected with [disconnect] connect automatically again. */
     fun reconnect(peerFingerprint: String)
+
+    /** Works out why [peerFingerprint] isn't connecting, connecting it if it can. Takes seconds. */
+    fun checkConnection(peerFingerprint: String): ConnectionCheck
 
     fun sendFile(
         peerFingerprint: String,
@@ -308,6 +312,14 @@ class MockContinueCoreBridge : ContinueCoreBridge {
         connectedPeers[peerFingerprint] = "reconnected"
     }
 
+    /** What [checkConnection] says about a device that isn't connected. */
+    var checkResult = ConnectionCheck(connected = false, title = "No answer.", steps = listOf("Open Continue."))
+
+    override fun checkConnection(peerFingerprint: String): ConnectionCheck {
+        checkInitialized()
+        return if (isPeerConnected(peerFingerprint)) ConnectionCheck(true, "Connected.", emptyList()) else checkResult
+    }
+
     override fun sendFile(
         peerFingerprint: String,
         filePath: String,
@@ -426,6 +438,9 @@ class NativeContinueCoreBridge : ContinueCoreBridge {
     override fun disconnect(peerFingerprint: String) = native { coreDisconnect(peerFingerprint) }
 
     override fun reconnect(peerFingerprint: String) = native { coreReconnect(peerFingerprint) }
+
+    override fun checkConnection(peerFingerprint: String): ConnectionCheck =
+        native { coreCheckConnection(peerFingerprint).let { ConnectionCheck(it.connected, it.title, it.steps) } }
 
     override fun sendFile(
         peerFingerprint: String,

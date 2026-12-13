@@ -11,6 +11,13 @@ data class TrustedPeer(
     val pairedAt: Long,
 )
 
+/** Why a paired device isn't connecting: a one-line [title] and what to try, most likely first. */
+data class ConnectionCheck(
+    val connected: Boolean,
+    val title: String,
+    val steps: List<String>,
+)
+
 enum class Capability(val id: Int) {
     CONTROL(CAPABILITY_CONTROL_ID),
     FILE_TRANSFER(CAPABILITY_FILE_TRANSFER_ID),

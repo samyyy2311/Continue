@@ -678,6 +678,25 @@ pub fn reconnect(peer_fingerprint: String) -> Result<(), ContinueFfiError> {
     })
 }
 
+pub struct ConnectionCheckFfi {
+    pub connected: bool,
+    pub title: String,
+    pub steps: Vec<String>,
+}
+
+pub fn check_connection(peer_fingerprint: String) -> Result<ConnectionCheckFfi, ContinueFfiError> {
+    let (runtime, device) = device()?;
+    match runtime.block_on(device.check_connection(&peer_fingerprint)) {
+        Ok(check) => Ok(ConnectionCheckFfi {
+            connected: check.cause == device::Cause::Connected,
+            title: check.title,
+            steps: check.steps,
+        }),
+        Err(device::ConnectError::Store(error)) => Err(database(error)),
+        Err(error) => Err(internal(error)),
+    }
+}
+
 pub fn disconnect(peer_fingerprint: String) -> Result<(), ContinueFfiError> {
     let (runtime, device) = device()?;
     runtime.block_on(device.sessions.disconnect(&peer_fingerprint));
