@@ -15,11 +15,23 @@ use crate::registry::{Direction, SessionRegistry};
 /// the listener falls back to a random port for that run.
 pub const DEFAULT_LISTEN_PORT: u16 = 47470;
 
-/// Saves where a paired device can be dialed: its IP with the default listening port.
-// If the peer fell back to a random port, discovery or a manual connect finds it instead.
+/// Saves the IP a paired device was last seen at. The port is the one it said it listens on
+/// when it was last at that IP, else the default; it corrects it once a session starts.
 pub fn remember_peer_address(trust_store: &TrustStore, fingerprint: &str, ip: IpAddr) {
-    let endpoint = SocketAddr::new(ip, DEFAULT_LISTEN_PORT).to_string();
-    if let Err(error) = trust_store.set_last_endpoint(fingerprint, &endpoint) {
+    let known_port = trust_store
+        .last_endpoint(fingerprint)
+        .ok()
+        .flatten()
+        .and_then(|saved| saved.parse::<SocketAddr>().ok())
+        .filter(|saved| saved.ip() == ip)
+        .map(|saved| saved.port());
+    let port = known_port.unwrap_or(DEFAULT_LISTEN_PORT);
+    remember_peer_endpoint(trust_store, fingerprint, SocketAddr::new(ip, port));
+}
+
+/// Saves where a paired device can be dialed next time.
+pub fn remember_peer_endpoint(trust_store: &TrustStore, fingerprint: &str, address: SocketAddr) {
+    if let Err(error) = trust_store.set_last_endpoint(fingerprint, &address.to_string()) {
         warn!("Could not save the address of {fingerprint}: {error}");
     }
 }
@@ -75,5 +87,45 @@ pub async fn accept_peers(
                 _ => connection.close(0u32.into(), b"untrusted_peer"),
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pairing::TrustedPeer;
+
+    use super::*;
+
+    #[test]
+    fn a_known_port_is_kept_until_the_device_moves() {
+        let trust = TrustStore::in_memory().unwrap();
+        trust
+            .add_peer(&TrustedPeer {
+                fingerprint: "phone".to_string(),
+                identity_pubkey: [1; 32],
+                transport_spki_hash: [2; 32],
+                display_name: String::new(),
+                paired_at: 0,
+            })
+            .unwrap();
+        let saved = || trust.last_endpoint("phone").unwrap().unwrap();
+
+        remember_peer_address(&trust, "phone", "192.168.1.20".parse().unwrap());
+        assert_eq!(saved(), format!("192.168.1.20:{DEFAULT_LISTEN_PORT}"));
+
+        remember_peer_endpoint(&trust, "phone", "192.168.1.20:51234".parse().unwrap());
+        remember_peer_address(&trust, "phone", "192.168.1.20".parse().unwrap());
+        assert_eq!(
+            saved(),
+            "192.168.1.20:51234",
+            "the port the phone reported stays"
+        );
+
+        remember_peer_address(&trust, "phone", "10.0.0.7".parse().unwrap());
+        assert_eq!(
+            saved(),
+            format!("10.0.0.7:{DEFAULT_LISTEN_PORT}"),
+            "a new network starts over"
+        );
     }
 }

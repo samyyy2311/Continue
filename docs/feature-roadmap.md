@@ -64,7 +64,7 @@ The most common complaint about every phone companion app is the connection itse
 | Typed address | Connect by IP address when discovery is blocked | Already in the desktop app; add it to the phone |
 | USB | Connect over a cable when Wi-Fi can't be used | Port forwarding over ADB, or USB tethering |
 | Reconnect setting | Turn automatic reconnect off per device | For people who only want a connection when they ask |
-| Ports that don't clash | Fall back cleanly when a port is taken, for example by an Android work profile | The listener already falls back to a random port; saved addresses still assume the default one |
+| Ports that don't clash | Fall back cleanly when a port is taken, for example by an Android work profile | Done: the listener falls back to another port and tells paired devices which one |
 
 ### Everyday features
 

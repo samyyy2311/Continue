@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Contributors to the Continue project
 // SPDX-License-Identifier: Apache-2.0
 
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -62,6 +63,9 @@ pub struct SessionCapabilityHandlers {
     pub this_device: ThisDevice,
     /// Called with what a peer says about itself each time a session starts.
     pub on_device_info: Option<OnReceived<PeerDevice>>,
+    /// Called with where the peer can be dialed next time: the address it connected from,
+    /// with the port it says it listens on.
+    pub on_peer_address: Option<OnReceived<SocketAddr>>,
     /// Called with the peer's battery when a session starts and each time it changes.
     pub on_device_status: Option<OnReceived<protocol::v1::DeviceStatus>>,
     pub permission_store: Option<Arc<permissions::PermissionStore>>,
@@ -81,6 +85,7 @@ impl SessionCapabilityHandlers {
             on_notification: None,
             this_device: ThisDevice::default(),
             on_device_info: None,
+            on_peer_address: None,
             on_device_status: None,
             permission_store: None,
             permission_prompt: None,
@@ -181,13 +186,21 @@ pub fn spawn_capabilities_dispatcher(
 ) {
     let peer_fingerprint = mux.peer_fingerprint().to_string();
     let on_update: OnPeerUpdate = {
-        let (peer, on_info, on_status) = (
+        let (peer, on_info, on_address, on_status) = (
             peer_fingerprint.clone(),
             handlers.on_device_info.clone(),
+            handlers.on_peer_address.clone(),
             handlers.on_device_status.clone(),
         );
+        let peer_ip = mux.connection().remote_address().ip();
         Arc::new(move |update| match update {
             PeerUpdate::Info(info) => {
+                let port = u16::try_from(info.listen_port)
+                    .ok()
+                    .filter(|&port| port != 0);
+                if let (Some(on_address), Some(port)) = (&on_address, port) {
+                    on_address(&peer, SocketAddr::new(peer_ip, port));
+                }
                 if let (Some(on_info), Some(device)) = (&on_info, PeerDevice::from_info(&info)) {
                     on_info(&peer, device);
                 }

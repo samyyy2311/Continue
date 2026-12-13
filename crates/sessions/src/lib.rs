@@ -24,7 +24,10 @@ pub use device::{clean_name, this_platform, PeerDevice, ThisDevice};
 pub use error::SessionError;
 pub use incoming::{IncomingEvent, IncomingFile, IncomingFiles, IncomingListener, SaveFolder};
 pub use keepalive::KeepaliveTracker;
-pub use listener::{accept_peers, listen_for_peers, remember_peer_address, DEFAULT_LISTEN_PORT};
+pub use listener::{
+    accept_peers, listen_for_peers, remember_peer_address, remember_peer_endpoint,
+    DEFAULT_LISTEN_PORT,
+};
 pub use multiplexer::{
     close_code, open_capability_stream, read_capability_stream_header, IncomingCapabilityStream,
     SessionMultiplexer,

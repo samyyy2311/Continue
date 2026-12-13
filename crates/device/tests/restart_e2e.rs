@@ -41,6 +41,8 @@ struct App {
     runtime: Runtime,
     device: Device,
     received: PathBuf,
+    /// Where it accepts sessions: the default port, or another when that one is taken.
+    port: u16,
 }
 
 impl App {
@@ -63,16 +65,17 @@ impl App {
             names.rename_peer(peer, &device.name);
         }));
 
-        let device = runtime.block_on(async {
+        let (device, port) = runtime.block_on(async {
             let device = Device::new(stores, keys, handlers, None).unwrap();
             let port = device.listen().unwrap().local_addr().unwrap().port();
             device.discover(port, 1);
-            device
+            (device, port)
         });
         Self {
             runtime,
             device,
             received,
+            port,
         }
     }
 
@@ -92,6 +95,17 @@ impl App {
     /// The name this device shows for `other`.
     fn name_of(&self, other: &App) -> String {
         self.device.stores.peer_name(other.fingerprint())
+    }
+
+    /// The port this device would dial `other` at after a restart.
+    fn saved_port_of(&self, other: &App) -> Option<u16> {
+        self.device
+            .stores
+            .trust
+            .last_endpoint(other.fingerprint())
+            .unwrap()
+            .and_then(|saved| saved.parse::<std::net::SocketAddr>().ok())
+            .map(|saved| saved.port())
     }
 }
 
@@ -148,6 +162,12 @@ fn paired_devices_reconnect_after_both_restart_and_the_phone_can_send_a_file() {
     });
     eventually("each knows the other's name", || {
         phone.name_of(&computer) == "Work laptop" && computer.name_of(&phone) == "Sam's Pixel"
+    });
+    // Both run on this machine, so at most one has the default port; the other's must be saved.
+    assert_ne!(computer.port, phone.port);
+    eventually("each saved the port the other listens on", || {
+        phone.saved_port_of(&computer) == Some(computer.port)
+            && computer.saved_port_of(&phone) == Some(phone.port)
     });
 
     phone.quit();

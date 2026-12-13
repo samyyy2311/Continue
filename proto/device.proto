@@ -32,6 +32,10 @@ message DeviceInfo {
   // Ed25519 identity public key bytes (32 bytes).
   // Used by the peer to recompute and verify the fingerprint.
   bytes ed25519_public_key = 5;
+
+  // The port this device accepts sessions on, so the peer can dial it next time.
+  // 0 when it isn't listening, or from versions that didn't send it.
+  uint32 listen_port = 6;
 }
 
 // A device's battery, so the other side can show it.

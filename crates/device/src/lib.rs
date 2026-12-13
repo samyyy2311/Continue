@@ -88,13 +88,14 @@ pub struct Device {
     /// Transport keys of paired devices; only these get through the listener's handshake.
     trusted_keys: Arc<RwLock<HashSet<[u8; 32]>>>,
     replay_cache: Arc<ReplayCache>,
+    this_device: sessions::ThisDevice,
 }
 
 impl Device {
     pub fn new(
         stores: Stores,
         keys: DeviceKeys,
-        handlers: SessionCapabilityHandlers,
+        mut handlers: SessionCapabilityHandlers,
         on_state_change: Option<StateListener>,
     ) -> Result<Self, DeviceError> {
         let fingerprint =
@@ -106,6 +107,11 @@ impl Device {
             .into_iter()
             .map(|peer| peer.transport_spki_hash)
             .collect();
+        let trust = stores.trust.clone();
+        handlers.on_peer_address = Some(Arc::new(move |peer, address| {
+            sessions::remember_peer_endpoint(&trust, peer, address);
+        }));
+        let this_device = handlers.this_device.clone();
         let sessions = SessionRegistry::new(
             fingerprint.clone(),
             keys.transport_cert.clone(),
@@ -120,6 +126,7 @@ impl Device {
             fingerprint,
             trusted_keys: Arc::new(RwLock::new(trusted_keys)),
             replay_cache: Arc::new(ReplayCache::new()),
+            this_device,
         })
     }
 
@@ -128,6 +135,8 @@ impl Device {
     pub fn listen(&self) -> Result<quinn::Endpoint, TransportError> {
         let endpoint =
             sessions::listen_for_peers(&self.keys.transport_cert, self.trusted_keys.clone())?;
+        self.this_device
+            .set_listen_port(endpoint.local_addr()?.port());
         tokio::spawn(sessions::accept_peers(
             endpoint.clone(),
             self.sessions.clone(),

@@ -13,6 +13,7 @@ struct Own {
     name: String,
     platform: Platform,
     status: Option<DeviceStatus>,
+    listen_port: u16,
 }
 
 /// How this device introduces itself. Shared, so a rename or a new battery reading reaches
@@ -26,6 +27,7 @@ impl ThisDevice {
             name: clean_name(&name.into()),
             platform,
             status: None,
+            listen_port: 0,
         })))
     }
 
@@ -35,6 +37,12 @@ impl ThisDevice {
 
     pub fn set_name(&self, name: &str) {
         self.0.write().unwrap().name = clean_name(name);
+    }
+
+    /// The port this device accepts sessions on, told to peers so they dial the right one
+    /// even when the listener had to fall back from the default.
+    pub fn set_listen_port(&self, port: u16) {
+        self.0.write().unwrap().listen_port = port;
     }
 
     pub(crate) fn status(&self) -> Option<DeviceStatus> {
@@ -51,13 +59,14 @@ impl ThisDevice {
 
     pub(crate) fn info(&self, fingerprint: &str) -> DeviceInfo {
         let own = self.0.read().unwrap();
-        let (name, platform) = (own.name.clone(), own.platform);
+        let (name, platform, listen_port) = (own.name.clone(), own.platform, own.listen_port);
         DeviceInfo {
             fingerprint: fingerprint.to_string(),
             display_name: name,
             platform: platform as i32,
             protocol_version: protocol::CURRENT_PROTOCOL_VERSION,
             ed25519_public_key: Vec::new(),
+            listen_port: listen_port.into(),
         }
     }
 }
