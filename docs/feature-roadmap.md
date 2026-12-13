@@ -18,17 +18,18 @@ Continue ships as a desktop app (Windows, macOS, Linux) and an Android app, shar
 
 ## Where Continue is today
 
-Phase 1 is done: paired devices stay paired across restarts, find and reconnect to each other on their own, show each other's real names, and send files and text both ways. Device keys are kept in the platform's secret store.
+Phase 1 is done: paired devices stay paired across restarts, find and reconnect to each other on their own, show each other's real names, and send files and text both ways. Device keys are kept in the platform's secret store. From Phase 2, phone notifications with reply and the phone's battery have shipped.
 
 | Area | Works today | Missing |
 | --- | --- | --- |
 | Pairing | QR code or pasted code; signed, pinned and replay-protected | Nothing blocking |
 | Identity | Device keys live in the Keychain, Windows Credential Manager, the Secret Service or the Android Keystore, and survive restarts | Nothing blocking; Linux without a keyring falls back to a file only the user can read |
-| Connecting | Each device listens for paired devices, finds them over mDNS and reconnects after a restart or dropped network | Nothing blocking |
+| Connecting | Each device listens for paired devices, finds them over mDNS and reconnects after a restart or dropped network | Only over a shared network that lets devices see each other; no explanation when they can't |
 | Device names | Each side sends its name when it connects: the computer's name, and the phone's owner-set name or model | Nothing blocking |
 | Files | Both ways, with progress, cancel, a chosen save folder and open-when-done; a dropped connection picks up where it stopped | Nothing blocking |
 | Text | Clipboard sync both ways, automatic or manual | Images and clipboard history |
-| Notifications | Protocol and permission exist | The phone doesn't forward its notifications yet |
+| Notifications | The phone's notifications show on the computer with their buttons and a reply box; acting or dismissing on either side does the same on the other | One-tap copy for sign-in codes; sensitive notifications on Android 15 and later |
+| Phone status | Battery level and charging, shown next to the device | Signal, Wi-Fi and a low-battery alert |
 | Permissions | Allow, Ask or Block per device, checked on every incoming file and text | Nothing blocking |
 | History | Everything sent and received, saved across restarts, with a clear button | Nothing blocking |
 
@@ -53,19 +54,54 @@ Phase 1 makes a paired phone stay paired, find the computer on its own and talk 
 
 Phase 2 covers what people do dozens of times a day: move files, copy and paste across devices, and keep up with the phone without picking it up.
 
+The most common complaint about every phone companion app is the connection itself: devices that only see each other some of the time, links that drop when the computer locks, and no hint of why. So Phase 2 starts by making the connection dependable, then adds daily features, then the trust features, then messages and calls.
+
+### Connect every time
+
 | Feature | What you get | Notes |
 | --- | --- | --- |
-| Files both ways | Drop on either device, pick from a share sheet on the phone, see progress, resume after a dropped connection | Resume needs a start offset added to the transfer protocol |
+| Connection check | When devices can't reach each other, the app says why: the computer's network set to Public, a firewall, a router that keeps devices apart, a VPN, the macOS Local Network permission, or battery optimisation on the phone. Each cause comes with the fix | Runs on demand and whenever a paired device stays out of reach |
+| Typed address | Connect by IP address when discovery is blocked | Already in the desktop app; add it to the phone |
+| USB | Connect over a cable when Wi-Fi can't be used | Port forwarding over ADB, or USB tethering |
+| Reconnect setting | Turn automatic reconnect off per device | For people who only want a connection when they ask |
+| Ports that don't clash | Fall back cleanly when a port is taken, for example by an Android work profile | The listener already falls back to a random port; saved addresses still assume the default one |
+
+### Everyday features
+
+| Feature | What you get | Notes |
+| --- | --- | --- |
+| Files both ways | Drop on either device, pick from a share sheet on the phone, see progress, resume after a dropped connection | Done |
 | Recent files | Photos, screenshots and downloads from the phone listed on the computer, grouped by type (documents, images, video, audio, archives, apps) | Pulled on request; nothing is copied until you open it |
-| Clipboard sync | Copy on one device, paste on the other; text, links and images | Automatic or manual per device; passwords from password managers are skipped |
+| Phone storage | Browse the phone's folders from the computer without unlocking it | After recent files; read-only at first |
+| Clipboard sync | Copy on one device, paste on the other; text, links and images | Text and links done; images next. Passwords and one-time codes are skipped |
 | Clipboard history | A searchable list of recent clips from both devices, with pinning | Stored only on your devices; clears on a timer you set |
-| Notifications | Phone notifications on the computer, grouped by app, with dismiss synced back | Per-app filter; nothing from apps you mute |
-| Quick reply | Reply from the computer to notifications that support it | Uses the notification's own reply action, no extra permission |
-| Messages | Read and send SMS from the computer, with contacts and threads | Needs SMS and contacts permission on the phone; opt-in |
-| Calls | See who is calling, answer or decline, send a quick text instead | Audio stays on the phone in this phase |
+| Notifications | Phone notifications on the computer, grouped by app, with dismiss synced back | Done; per-app filter and grouping next |
+| Quick reply | Reply from the computer to notifications that support it | Done |
+| Copy code | Sign-in codes in a notification get a one-tap Copy button | Detected on the phone; the code is never kept in history |
+| Phone status | Battery, charging, signal and Wi-Fi shown on the computer | Battery and charging done; low-battery alert once |
+| Media control | Play, pause, skip and volume for what is playing on the phone | Media session API |
 | Photos | Browse the phone's photos by date and album, drag any of them out | Thumbnails stream on demand; full size on drag |
 | Search | One search box across phone files, photos, messages and contacts | Runs on the phone; only results travel |
-| Phone status | Battery, charging, signal and Wi-Fi shown on the computer | Low-battery alert once |
+
+Find my phone and send later, from [Only in Continue](#only-in-continue), are small enough to ship alongside these.
+
+### Trust and control
+
+| Feature | What you get | Notes |
+| --- | --- | --- |
+| Live activity | A plain, live list of what each device sent or read, with times | Builds on saved history |
+| Lockdown and expiring access | Pause everything at once, or allow a capability for an hour or only on your home network | Checked in the permission store, like every grant |
+| Optional advanced setup | Background clipboard and sensitive notifications on Android, which Android only allows through Wireless debugging | A one-time, explained setup; everything else works without it |
+| Guest sharing | Send a file to someone nearby without pairing, accepted on their side | Separate from paired devices; nothing is remembered |
+| Command line | Send files and text, and list devices, from a terminal or a script | Uses the running desktop app; same permissions |
+| Signed builds | Signed installers on every platform, reproducible builds and an F-Droid release | Unsigned installers are a common complaint about other apps |
+
+### Messages and calls
+
+| Feature | What you get | Notes |
+| --- | --- | --- |
+| Messages | Read and send SMS from the computer, with contacts and threads | Needs SMS and contacts permission on the phone; opt-in |
+| Calls | See who is calling, answer or decline, send a quick text instead | Audio stays on the phone in this phase |
 
 ## Phase 3: Control and media
 
@@ -80,7 +116,6 @@ Phase 3 lets the computer drive the phone and use its hardware. These are the la
 | Shared mouse and keyboard | Move the pointer off the edge of the computer screen onto a tablet or phone and type there | Input capture on the desktop, injection through an accessibility service on the phone |
 | App windows | Open a single phone app in its own window on the computer | Built on mirroring with a per-app virtual display (Android 10+) |
 | Hotspot | Turn on the phone's hotspot from the computer and join it in one click | Android limits hotspot control for third-party apps; may need the system settings panel as a fallback |
-| Media control | Play, pause, skip and volume for what is playing on the phone | Media session API; small and can ship early |
 
 ## Only in Continue
 
@@ -91,13 +126,15 @@ These features set Continue apart. Most follow from the product's name: pick up 
 - **Handoff.** The page, document, video position or map route open on the phone appears as a one-click card on the computer, and the other way round. Links open at the same scroll position; videos resume at the same second.
 - **Copy here, paste there, even later.** A clip copied on the phone while the laptop is asleep is waiting when it wakes, instead of being lost.
 - **Send later.** Queue files and text for a device that is offline; they deliver themselves the next time it is nearby, with a badge showing what is waiting.
+- **Notifications follow you.** With several computers, a phone notification shows on the one you are using, not on all of them at once.
 
 ### Trust you can see
 
-- **Activity log per device.** A plain list of everything each device sent, received or accessed, with times.
-- **One-tap lockdown.** Pause every capability for every device at once, for example on public Wi-Fi, and resume later.
 - **Verify by words.** Besides the QR code, pairing can be confirmed by comparing four short words on both screens, for people who cannot scan.
-- **Auditable builds.** Reproducible builds, so anyone can check the app matches the source.
+- **Sensitive by default.** Passwords and sign-in codes are never saved to history or synced to clipboard history, and notifications from banking and password apps stay on the phone unless you allow them.
+- **Says why, not just that.** Every failure to connect or send names its cause in plain words and the one thing to try, instead of a spinner.
+
+The live activity list, lockdown, expiring access and signed, reproducible builds are planned in [Phase 2](#trust-and-control).
 
 ### Small things that save time
 
@@ -107,7 +144,7 @@ These features set Continue apart. Most follow from the product's name: pick up 
 - **Drop folder.** A folder on the computer whose contents appear on the phone automatically, and the reverse, with no cloud in between.
 - **Snippets.** Pinned clips (addresses, account numbers, replies) available on every paired device.
 - **Text from phone to any field.** Dictate or type on the phone and the words land in whatever text box is focused on the computer.
-- **Several phones, one computer.** Every device in the sidebar at once, each with its own permissions, instead of one phone at a time.
+- **Several phones, one computer.** Every device in the sidebar at once, each with its own permissions, instead of one phone at a time. The phone likewise stays connected to several computers at once.
 
 ## Technical notes
 
@@ -116,8 +153,9 @@ Each feature becomes a protocol capability with its own ID, permission and strea
 | Capability | Android needs | Desktop needs |
 | --- | --- | --- |
 | Files, recent files, photos | Photo picker; media read permission for browsing | Chosen save folder |
-| Clipboard sync | Foreground only on Android 10+ unless the keyboard or accessibility route is enabled | Clipboard watcher per OS |
-| Notifications, quick reply | Notification listener access | Native notifications (toast, Notification Center, libnotify) |
+| Phone storage | All-files access, or folders the user picks | None |
+| Clipboard sync | Foreground only on Android 10+ unless the optional Wireless debugging setup, the keyboard or the accessibility route is enabled | Clipboard watcher per OS |
+| Notifications, quick reply | Notification listener access; on Android 15 and later, sensitive notifications only with the optional Wireless debugging setup | Native notifications (toast, Notification Center, libnotify) |
 | Messages, calls | SMS, contacts and phone state permissions; Play policy review | None |
 | Search | Local index on the phone | None |
 | Screen mirroring, app windows | MediaProjection consent each session; accessibility service for input | Hardware video decode |
@@ -125,6 +163,8 @@ Each feature becomes a protocol capability with its own ID, permission and strea
 | Shared mouse and keyboard | Accessibility service | Input capture permission (accessibility on macOS) |
 | Hotspot | Limited for third-party apps | Wi-Fi join per OS |
 | Find my phone, proximity lock | Full-screen alert permission; Bluetooth LE for distance | Screen-lock API per OS |
+| USB connection | USB debugging, or USB tethering | ADB on the computer for port forwarding |
+| Command line | None | A small command talking to the running app over a local socket |
 | Handoff | Share target plus an optional browser extension for tab position | Browser extension or open-URL handler |
 
 - **Transport.** Large media (mirroring, webcam) uses QUIC datagrams or unreliable streams to avoid head-of-line delays. Control and files keep reliable streams.
@@ -167,9 +207,9 @@ The phases run in order because each one depends on the last, and the features u
 flowchart TD
     Phase1["Phase 1: Foundation\n- Persistent identity & transport keys\n- Always-on QUIC listener\n- mDNS auto-discovery & auto-reconnect\n- Incoming stream permission gating\n- Persistent transfer history\n- File receiver & chosen download directory"]
     
-    Phase2["Phase 2: Everyday Features\n- Bidirectional file transfers with resume\n- Recent phone files & photo browser\n- Bidirectional clipboard sync & history\n- Notification mirror & quick reply\n- SMS messaging & phone status"]
+    Phase2["Phase 2: Everyday Features\n- Connect every time: connection check, typed address, USB\n- Recent phone files, storage & photo browser\n- Image clipboard & history\n- Notification copy code, media control, phone status\n- Trust: live activity, lockdown, signed builds\n- SMS messaging & calls"]
     
-    Phase3["Phase 3: Control & Media\n- Low-latency screen mirroring\n- App windows & virtual second screen\n- Virtual webcam & microphone\n- Seamless mouse/keyboard sharing\n- Hotspot toggle & media remote controls"]
+    Phase3["Phase 3: Control & Media\n- Low-latency screen mirroring\n- App windows & virtual second screen\n- Virtual webcam & microphone\n- Seamless mouse/keyboard sharing\n- Hotspot toggle"]
 
     Phase1 --> Phase2 --> Phase3
 ```
@@ -181,10 +221,13 @@ Phase 3 features that are small (find my phone, send later, activity log) can sh
 - **Android background limits.** Clipboard access and long-running sessions are restricted; the foreground service and permission prompts must be explained clearly or people will turn them off.
 - **Play Store policy.** SMS, call log and accessibility permissions need a declared, reviewed use. A separate build outside the Play Store may be needed for the full feature set.
 - **Virtual devices.** Webcam, microphone and second screen need a driver or extension per desktop OS, each with its own signing and install steps.
-- **Network variety.** Guest and corporate Wi-Fi often block device-to-device traffic. A fallback such as USB or Wi-Fi Direct is worth planning early.
+- **Network variety.** Guest and corporate Wi-Fi, a computer on a Public network profile, firewalls and VPNs often block device-to-device traffic. The connection check and the USB and typed-address routes in Phase 2 cover this; Wi-Fi Direct or Bluetooth may still be needed later.
+- **Unsigned installers.** Windows SmartScreen and macOS Gatekeeper warn about unsigned apps, and people give up. Code signing on both needs paid certificates.
 
 **Open questions**
 
 - [ ] Is an iPhone app in scope? iOS restricts clipboard, notifications, messages and screen capture far more than Android.
 - [ ] Ship on the Play Store, outside it, or both?
 - [ ] Should handoff include a browser extension in the first version, or links only?
+- [ ] Should Continue send to and receive from LocalSend, so guest sharing works with people who don't use Continue?
+- [ ] Ship on F-Droid alongside, or instead of, a direct download?
