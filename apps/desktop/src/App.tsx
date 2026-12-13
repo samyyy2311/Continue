@@ -41,6 +41,7 @@ import "./App.css";
 import { ButtonGroup, ConnectionStatus, ProgressBar, Switch } from "./components.tsx";
 import {
   cancelIncoming,
+  checkConnection,
   clearHistory,
   connectToPeer,
   disconnectPeer,
@@ -82,6 +83,7 @@ import {
   ACCENT_PALETTE,
   type AccentName,
   type Activity,
+  type ConnectionCheck,
   type DeviceIdentity,
   type HistoryEntry,
   GRANT_OPTIONS,
@@ -1005,6 +1007,7 @@ function HomeView(props: HomeViewProps) {
             />
           )}
         </div>
+        {!online && <ConnectionHelp key={peer.fingerprint} peer={peer} />}
         {peers.length > 1 && (
           <div className="chips" role="radiogroup" aria-label="Device">
             {peers.map((p) => (
@@ -1202,6 +1205,7 @@ function DeviceCard(props: {
           )}
         </div>
       </div>
+      {!peer.isConnected && <ConnectionHelp key={peer.fingerprint} peer={peer} />}
 
       <h3 className="label">What {peer.displayName} can do here</h3>
       <ul className="list">
@@ -1534,6 +1538,53 @@ function SettingsView(props: SettingsViewProps) {
           </div>
         </li>
       </ul>
+    </div>
+  );
+}
+
+/** Says why a device isn't connecting and what to try, when asked. Checking may connect it. */
+function ConnectionHelp(props: { peer: TrustedPeer }) {
+  const { peer } = props;
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<ConnectionCheck | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setChecking(true);
+    setError(null);
+    try {
+      setResult(await checkConnection(peer.fingerprint));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  if (result && !result.connected) {
+    return (
+      <div className="connection-help" role="status">
+        <p className="title">{result.title}</p>
+        <ol className="check-steps">
+          {result.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <button type="button" className="btn btn-text" disabled={checking} onClick={run}>
+          {checking && <Loader size={18} className="spin" />}
+          {checking ? "Checking" : "Check again"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="connection-help">
+      <button type="button" className="btn btn-text" disabled={checking} onClick={run}>
+        {checking && <Loader size={18} className="spin" />}
+        {checking ? "Checking" : "Why isn't it connecting?"}
+      </button>
+      {error && <p className="supporting">{error}</p>}
     </div>
   );
 }

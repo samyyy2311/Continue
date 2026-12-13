@@ -45,6 +45,11 @@ impl ThisDevice {
         self.0.write().unwrap().listen_port = port;
     }
 
+    /// The port this device accepts sessions on; 0 until it is listening.
+    pub fn listen_port(&self) -> u16 {
+        self.0.read().unwrap().listen_port
+    }
+
     pub(crate) fn status(&self) -> Option<DeviceStatus> {
         self.0.read().unwrap().status
     }

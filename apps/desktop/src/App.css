@@ -832,6 +832,24 @@ ol {
   padding: 0 16px;
 }
 
+.connection-help {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 52ch;
+}
+
+.check-steps {
+  list-style: decimal;
+  padding-left: 20px;
+  color: var(--text-2);
+}
+
+.check-steps li + li {
+  margin-top: 4px;
+}
+
 .error-banner {
   color: var(--error);
   font-size: 14px;

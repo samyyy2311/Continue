@@ -4,6 +4,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  ConnectionCheck,
   DeviceIdentity,
   Grant,
   HistoryEntry,
@@ -38,6 +39,10 @@ export const disconnectPeer = (peerFingerprint: string) =>
 
 export const reconnectPeer = (peerFingerprint: string) =>
   invoke<void>("reconnect_peer", { peerFingerprint });
+
+/** Works out why a device isn't connecting, connecting it if it can. Takes a few seconds. */
+export const checkConnection = (peerFingerprint: string) =>
+  invoke<ConnectionCheck>("check_connection", { peerFingerprint });
 
 export const getPermissions = (peerFingerprint: string) =>
   invoke<PeerPermission[]>("get_permissions", { peerFingerprint });

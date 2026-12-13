@@ -4,6 +4,7 @@
 //! A running Continue device: its keys, what it has saved, and its sessions with paired
 //! devices. The desktop app and the phone's core each run one.
 
+mod check;
 mod pairing_server;
 mod stores;
 
@@ -23,6 +24,7 @@ use tokio::task::JoinHandle;
 use transfer::TransferError;
 use transport::{DialConfig, TransportError};
 
+pub use check::{lan_ip, Cause, ConnectionCheck};
 pub use pairing_server::PairingServer;
 pub use stores::{Recorded, Stores};
 

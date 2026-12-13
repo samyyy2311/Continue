@@ -60,7 +60,7 @@ The most common complaint about every phone companion app is the connection itse
 
 | Feature | What you get | Notes |
 | --- | --- | --- |
-| Connection check | When devices can't reach each other, the app says why: the computer's network set to Public, a firewall, a router that keeps devices apart, a VPN, the macOS Local Network permission, or battery optimisation on the phone. Each cause comes with the fix | Runs on demand and whenever a paired device stays out of reach |
+| Connection check | When devices can't reach each other, the app says why: the computer's network set to Public, a firewall, a router that keeps devices apart, a VPN, the macOS Local Network permission, or battery optimisation on the phone. Each cause comes with the fix | On the desktop, on demand; the phone and running it on its own when a device stays out of reach are next |
 | Typed address | Connect by IP address when discovery is blocked | Already in the desktop app; add it to the phone |
 | USB | Connect over a cable when Wi-Fi can't be used | Port forwarding over ADB, or USB tethering |
 | Reconnect setting | Turn automatic reconnect off per device | For people who only want a connection when they ask |

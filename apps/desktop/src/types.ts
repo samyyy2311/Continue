@@ -15,6 +15,13 @@ export interface TrustedPeer {
   battery: { percent: number; charging: boolean } | null;
 }
 
+/** Why a paired device isn't connecting, and what to try, most likely first. */
+export interface ConnectionCheck {
+  connected: boolean;
+  title: string;
+  steps: string[];
+}
+
 export type Grant = "Allow" | "Ask" | "Deny" | "AllowOnce";
 
 export interface PeerPermission {

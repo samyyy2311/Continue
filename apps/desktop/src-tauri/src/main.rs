@@ -635,26 +635,12 @@ async fn remove_trusted_peer(
         .map_err(user_error("Couldn't forget this device. Try again."))
 }
 
-/// Finds the address other devices on the LAN can reach us at. Connecting a UDP
-/// socket only selects a route; no packet is sent, so this works offline as long
-/// as the machine has a default route.
-fn local_lan_ip() -> Result<std::net::IpAddr, String> {
-    let socket = std::net::UdpSocket::bind("0.0.0.0:0").map_err(user_error(NO_NETWORK))?;
-    socket
-        .connect("192.0.2.1:9")
-        .map_err(user_error(NO_NETWORK))?;
-    socket
-        .local_addr()
-        .map(|addr| addr.ip())
-        .map_err(user_error(NO_NETWORK))
-}
-
 #[tauri::command]
 async fn start_pairing(
     app: AppHandle,
     state: State<'_, DesktopRuntimeState>,
 ) -> Result<String, String> {
-    let lan_ip = local_lan_ip()?;
+    let lan_ip = device::lan_ip().map_err(user_error(NO_NETWORK))?;
     let server = state
         .device
         .start_pairing(0, |port| {
@@ -781,6 +767,33 @@ async fn disconnect_peer(
 #[tauri::command]
 fn reconnect_peer(state: State<DesktopRuntimeState>, peer_fingerprint: String) {
     state.device.sessions.resume_auto_connect(&peer_fingerprint);
+}
+
+/// Why a paired device isn't connecting, and what to try.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionCheckDto {
+    pub connected: bool,
+    pub title: String,
+    pub steps: Vec<String>,
+}
+
+/// Works out why a device isn't connecting, connecting it if it can. Takes a few seconds.
+#[tauri::command]
+async fn check_connection(
+    state: State<'_, DesktopRuntimeState>,
+    peer_fingerprint: String,
+) -> Result<ConnectionCheckDto, String> {
+    let check = state
+        .device
+        .check_connection(&peer_fingerprint)
+        .await
+        .map_err(user_error("Couldn't check the connection. Try again."))?;
+    Ok(ConnectionCheckDto {
+        connected: check.cause == device::Cause::Connected,
+        title: check.title,
+        steps: check.steps,
+    })
 }
 
 #[derive(Serialize, Clone)]
@@ -1082,6 +1095,7 @@ fn main() {
             connect_to_peer,
             disconnect_peer,
             reconnect_peer,
+            check_connection,
             send_file_to_peer,
             send_clipboard_text,
             press_notification_button,
